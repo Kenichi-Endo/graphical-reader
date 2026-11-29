@@ -1754,7 +1754,7 @@
         let autoplaySequence = 0;
         let slideshowActive = false;
         let previousSlideshowItem = null;
-        let unpublishedSlideshowEndItem = null;
+        let unpublishedEndItem = null;
         // Retain the source while an automatic advance's image is loading so
         // Pause can return to it and cancel that load.
         let autoplayLoadingSourceItem = null;
@@ -2486,7 +2486,7 @@
             bufferingArticles = null;
             bufferingFailed = false;
             previousSlideshowItem = null;
-            unpublishedSlideshowEndItem = null;
+            unpublishedEndItem = null;
             advancingNext = false;
             navigationButton = null;
             navigationFilterProgress = null;
@@ -3279,6 +3279,11 @@
                         autoplayLoadingItem = nextItem;
                     }
                     await show(index + 1, { startBuffering: allowNewBuffer });
+                    if (!slideshowActive && navigationId === navigationSequence && !viewerDismissed &&
+                        items[index] === nextItem && sourceItem.isNature && nextItem.isNature &&
+                        sourceItem.hasVersionOfRecordDate === false && nextItem.hasVersionOfRecordDate === false) {
+                        unpublishedEndItem = nextItem;
+                    }
                     return true;
                 }
                 return false;
@@ -3329,7 +3334,7 @@
         function updatePlayerControls() {
             const navigationLoading = advancingNext;
             const buffering = isBuffering();
-            const atUnpublishedSlideshowEnd = items[index] === unpublishedSlideshowEndItem;
+            const atUnpublishedEnd = items[index] === unpublishedEndItem;
             bufferingStatus.hidden = navigationLoading || !bufferingHasStarted || !bufferingFailed;
             firstButton.disabled = navigationLoading ||
                 (items[index] === allItems[0] && !canLoadOlderItems);
@@ -3337,9 +3342,9 @@
             nextButton.disabled = navigationLoading ||
                 (index === items.length - 1 && !canLoadNewerItems);
             lastButton.disabled = navigationLoading || items[index] === allItems.at(-1);
-            nextPageLink.hidden = navigationLoading || (!atUnpublishedSlideshowEnd &&
+            nextPageLink.hidden = navigationLoading || (!atUnpublishedEnd &&
                 (buffering || index !== items.length - 1 || canLoadNewerItems));
-            nextPageNotice.hidden = nextPageLink.hidden || !atUnpublishedSlideshowEnd;
+            nextPageNotice.hidden = nextPageLink.hidden || !atUnpublishedEnd;
             if (!nextPageLink.hidden) bufferingStatus.hidden = true;
             if (!bufferingStatus.hidden) positionDownloadStatus();
             // Keep playback pausable while an automatic advance is loading.
@@ -3439,7 +3444,7 @@
                     if (sequence !== autoplaySequence || items[index] !== currentItem) return;
                     if (unpublished && previousSlideshowItem !== currentItem &&
                         previousSlideshowItem?.hasVersionOfRecordDate === false) {
-                        unpublishedSlideshowEndItem = currentItem;
+                        unpublishedEndItem = currentItem;
                         stopAutoplay({ preserveCurrentArticle: true });
                         return;
                     }
@@ -3474,7 +3479,7 @@
             }
             slideshowActive = true;
             if (advanceImmediately) {
-                unpublishedSlideshowEndItem = null;
+                unpublishedEndItem = null;
                 const sequence = ++autoplaySequence;
                 autoplayTimer = 'waiting-for-image';
                 void waitForCurrentImage().then(async () => {
