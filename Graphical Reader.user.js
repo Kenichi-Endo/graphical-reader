@@ -1325,17 +1325,33 @@
         return rscGraphicalAbstractSource(article, sourceFromSrcset, item.href);
     }
 
-    function natureDisplayImageSource(source, baseUrl) {
+    async function loadNatureFigureSource(source, baseUrl) {
         const imageUrl = new URL(source, baseUrl);
-        // Nature's rendered article pages select Springer Nature's WebP
-        // rendition (`?as=webp`).  The landing-page HTML still exposes the
-        // original PNG in `src`; on iOS that original can intermittently be
-        // rejected by the media CDN while the rendition loads normally.
+        const candidates = [imageUrl.href];
         if (imageUrl.hostname === 'media.springernature.com' &&
-            /\.(?:png|jpe?g)(?:$|\/)/i.test(imageUrl.pathname)) {
-            imageUrl.searchParams.set('as', 'webp');
+            /\.(?:png|jpe?g)$/i.test(imageUrl.pathname)) {
+            const webpUrl = new URL(imageUrl);
+            webpUrl.searchParams.set('as', 'webp');
+            candidates.unshift(webpUrl.href);
+            // Nature's full-size figure page uses /full/ for the same asset.
+            if (/^\/lw\d+\/springer-static\/image\//.test(webpUrl.pathname)) {
+                webpUrl.pathname = webpUrl.pathname.replace(/^\/lw\d+\//, '/full/');
+                const fullUrl = new URL(webpUrl);
+                fullUrl.searchParams.delete('as');
+                candidates.unshift(webpUrl.href, fullUrl.href);
+            }
         }
-        return imageUrl.href;
+        for (const url of candidates) {
+            const image = new Image();
+            image.src = url;
+            try {
+                await image.decode();
+                return url;
+            } catch {
+                // Try the next published rendition if this one fails.
+            }
+        }
+        throw new Error('Nature figure could not be decoded.');
     }
 
     function resolveHighResolutionImage(item) {
@@ -1390,6 +1406,7 @@
                         ? article.querySelector('.article-section__content figure img, article figure img, figure img')
                     : isNatureArticle
                         ? article.querySelector('img[alt*="graphical abstract" i]') ||
+                            article.querySelector('figure img[src*="_Figa_HTML."]') ||
                             article.querySelector('#Fig1')?.closest('figure')?.querySelector('img') ||
                             article.querySelector('#Fig1 figure img')
                     : isScienceFeature
@@ -1462,7 +1479,7 @@
                 }
 
                 item.highResolutionImage = isNatureArticle
-                    ? natureDisplayImageSource(source, item.href)
+                    ? await loadNatureFigureSource(source, item.href)
                     : new URL(source, item.href).href;
                 return item.highResolutionImage;
             })
@@ -2533,6 +2550,7 @@
                     source = highResolutionImage || item.src;
                     if (!highResolutionImage && !item.isNature) item.highResolutionUnavailable = true;
                 }
+                if (item.isNature && item.highResolutionImage) return;
                 if (!await preloadSource(source)) {
                     item.imageBufferFailed = true;
                     if (generation === bufferingGeneration) {
