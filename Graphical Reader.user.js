@@ -1766,9 +1766,11 @@
         let keepArticleInformationOnSlideshow = savedSlideshowSettings.keepArticleInformation;
         let articleClickBehavior = readArticleClickBehavior();
         let articleClickFormat = readArticleClickFormat();
+        let saveInitialPosition = false;
         if (resumePositionEnabled) {
             try {
                 const { doi: savedDoi, href: savedHref } = await readSavedReadingPosition();
+                saveInitialPosition = !savedDoi && !savedHref;
                 const savedIndex = items.findIndex(matchesSavedPosition(
                     isNatureSearchPage() ? '' : savedDoi, savedHref
                 ));
@@ -2872,6 +2874,27 @@
             showImageError(message, { bufferFailure });
         }
 
+        function saveReadingPosition(item) {
+            if (!resumePositionEnabled) return;
+            const position = {
+                doi: item.doi || '',
+                href: item.href || '',
+                publicationDate: item.publicationDate?.toISOString() || ''
+            };
+            storeReadingPosition(position);
+            try {
+                if (position.doi) localStorage.setItem(lastDoiKey, position.doi);
+                else localStorage.removeItem(lastDoiKey);
+                if (position.href) localStorage.setItem(lastArticleHrefKey, position.href);
+                else localStorage.removeItem(lastArticleHrefKey);
+                if (position.publicationDate) {
+                    localStorage.setItem(lastPublicationDateKey, position.publicationDate);
+                } else localStorage.removeItem(lastPublicationDateKey);
+            } catch (error) {
+                console.warn('Could not save the article position.', error);
+            }
+        }
+
         async function show(nextIndex, { startBuffering = true, ignoreFilter = false } = {}) {
             const showRequestId = ++imageLoadSequence;
             index = Math.max(0, Math.min(nextIndex, items.length - 1));
@@ -2889,24 +2912,7 @@
             if (!item || !items.includes(item)) return;
             const unpublished = await hasUnpublishedNatureArticle(item);
             if (showRequestId !== imageLoadSequence || items[index] !== item || viewerDismissed) return;
-            if (resumePositionEnabled) {
-                storeReadingPosition({
-                    doi: item.doi || '',
-                    href: item.href || '',
-                    publicationDate: item.publicationDate?.toISOString() || ''
-                });
-                try {
-                    if (item.doi) localStorage.setItem(lastDoiKey, item.doi);
-                    else localStorage.removeItem(lastDoiKey);
-                    if (item.href) localStorage.setItem(lastArticleHrefKey, item.href);
-                    else localStorage.removeItem(lastArticleHrefKey);
-                    if (item.publicationDate) {
-                        localStorage.setItem(lastPublicationDateKey, item.publicationDate.toISOString());
-                    } else localStorage.removeItem(lastPublicationDateKey);
-                } catch (error) {
-                    console.warn('Could not save the article position.', error);
-                }
-            }
+            if (viewer.style.visibility === 'visible') saveReadingPosition(item);
             const imageLoadId = ++imageLoadSequence;
             imageError.hidden = true;
             restorePaperTitleLayout();
@@ -3871,6 +3877,9 @@
         }
         viewer.style.visibility = 'visible';
         hideLoadingOverlay();
+        // Keep an existing bookmark through startup, even if its article
+        // could not be found and the viewer opened on a fallback.
+        if (saveInitialPosition && firstReadyItem) saveReadingPosition(firstReadyItem);
     }
 
     function startViewerWithItems(items) {
