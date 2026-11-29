@@ -4017,41 +4017,39 @@
         let preparationFailed = false;
         const { lastArticleHrefKey } = sessionStorageKeys();
         const natureReloadKey = `${lastArticleHrefKey}:nature-reload`;
-        const showPreparationError = (message, failedPage = 0) => {
+        let natureReloadAttempted = false;
+        const showPreparationError = async (message, failedPage = 0) => {
+            if (viewerDismissed) return;
             preparationFailed = true;
             const clientChallenge = /Returned page title:\s*Client Challenge\s*$/i.test(message);
+            if (clientChallenge && !natureReloadAttempted) {
+                setLoadingMessage('Nature requires a browser check. Reloading…');
+                try {
+                    await GM.setValue(natureReloadKey, {
+                        pageNumber: failedPage,
+                        savedHref,
+                        createdAt: Date.now()
+                    });
+                    // Give the overlay a frame to paint before navigating.
+                    await new Promise(resolve => {
+                        const timeout = setTimeout(resolve, 150);
+                        requestAnimationFrame(() => requestAnimationFrame(() => {
+                            clearTimeout(timeout);
+                            resolve();
+                        }));
+                    });
+                    if (!viewerDismissed) location.reload();
+                    return;
+                } catch (error) {
+                    console.warn('Could not remember the Nature retry page.', error);
+                }
+            }
             setLoadingMessage(clientChallenge
-                ? 'Nature requires a browser check. Reload to try again.'
+                ? 'Nature still requires a browser check. Select Cancel to return to the search results.'
                 : `${message}\nReload this page to retry, or select Cancel.`);
             if (loadingMessage) {
                 loadingMessage.setAttribute('role', clientChallenge ? 'status' : 'alert');
                 loadingMessage.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;max-width:80vw;text-align:center;';
-                if (clientChallenge) {
-                    const reloadButton = document.createElement('button');
-                    reloadButton.type = 'button';
-                    reloadButton.textContent = 'Reload';
-                    reloadButton.style.cssText =
-                        'padding:8px 18px;border:1px solid rgba(255,255,255,.8);border-radius:6px;' +
-                        'background:transparent;color:#fff;font:500 16px/1 system-ui,-apple-system,sans-serif;' +
-                        '-webkit-appearance:none;appearance:none;';
-                    reloadButton.addEventListener('click', async () => {
-                        reloadButton.disabled = true;
-                        try {
-                            if (failedPage > 0) {
-                                await GM.setValue(natureReloadKey, {
-                                    pageNumber: failedPage,
-                                    savedHref,
-                                    createdAt: Date.now()
-                                });
-                            }
-                            location.reload();
-                        } catch (error) {
-                            setLoadingMessage(`Could not remember the retry page. ${error.message || error}`);
-                            reloadButton.disabled = false;
-                        }
-                    });
-                    loadingMessage.after(reloadButton);
-                }
             }
         };
         initializing = true;
@@ -4110,21 +4108,26 @@
             // background-buffering concern, so opening the reader never skips
             // the article the user started on.
             if (!itemsToPrepare.length) return;
-            if (isNatureSearchPage() &&
-                savedHref && !items.some(matchesSavedArticle)) {
-                const currentPage = Number(new URL(location.href).searchParams.get('page') || 1);
-                let resumePage = 0;
+            let natureRetryPage = 0;
+            if (isNatureSearchPage()) {
                 try {
                     const retry = await GM.getValue(natureReloadKey, null);
-                    await GM.deleteValue(natureReloadKey);
-                    if (retry && retry.savedHref === savedHref &&
-                        Number.isInteger(retry.pageNumber) && retry.pageNumber > currentPage &&
+                    if (retry &&
                         Date.now() - retry.createdAt >= 0 && Date.now() - retry.createdAt < 30 * 60 * 1000) {
-                        resumePage = retry.pageNumber;
+                        natureReloadAttempted = true;
+                        if (retry.savedHref === savedHref && Number.isInteger(retry.pageNumber)) {
+                            natureRetryPage = retry.pageNumber;
+                        }
                     }
+                    if (retry) await GM.deleteValue(natureReloadKey);
                 } catch (error) {
+                    natureReloadAttempted = true;
                     console.warn('Could not read the Nature retry page.', error);
                 }
+            }
+            if (isNatureSearchPage() && savedHref && !items.some(matchesSavedArticle)) {
+                const currentPage = Number(new URL(location.href).searchParams.get('page') || 1);
+                const resumePage = natureRetryPage > currentPage ? natureRetryPage : 0;
                 setLoadingMessage(`Finding saved position — page ${resumePage || currentPage}…`);
                 const savedResult = await findSavedNatureSearchArticle(
                     items, savedHref, resumePage
@@ -4170,7 +4173,6 @@
             const natureJournals = new URL(location.href).searchParams.get('journal') || '';
             if (isNatureSearchPage() && natureJournals.trim() === 'ncomms' &&
                 !itemsToPrepare.some(item => savedHref && item.href === savedHref)) {
-                await GM.deleteValue(natureReloadKey);
                 setLoadingMessage('Loading starting position — page 10…');
                 try {
                     const currentPage = Number(new URL(location.href).searchParams.get('page') || 1);
@@ -4193,7 +4195,7 @@
                     configureNaturePageLoaders(10);
                 } catch (error) {
                     console.warn('Could not retrieve Nature Communications page 10.', error);
-                    showPreparationError(`Could not load Nature Communications page 10.\n${error.message || error}`, 10);
+                    await showPreparationError(`Could not load Nature Communications page 10.\n${error.message || error}`, 10);
                     return;
                 }
                 setLoadingMessage('Preparing Graphical Reader…');
@@ -4244,9 +4246,9 @@
                 itemsToPrepare, collectJournalName(), loadNewerItems, timelineItems, loadOlderItems
             );
 
-        })().catch(error => {
+        })().catch(async error => {
             console.warn('Could not prepare the first graphical abstract.', error);
-            if (isNatureSearchPage()) showPreparationError(error.message || String(error), error.naturePageNumber);
+            if (isNatureSearchPage()) await showPreparationError(error.message || String(error), error.naturePageNumber);
         }).finally(() => {
             initializing = false;
             if (!initialized && !preparationFailed) hideLoadingOverlay();
