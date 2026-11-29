@@ -3755,19 +3755,28 @@
             window.open(url, '_blank', 'noopener');
         }
 
-        function shareCurrentArticle() {
+        async function shareCurrentArticle() {
             const item = items[index];
             if (!item.href) return;
             if (!navigator.share) {
                 openArticleFallback(item);
                 return;
             }
-            if (slideshowActive) stopAutoplay({ preserveCurrentArticle: true });
             const articleUrl = selectedArticleUrl(item);
-            void navigator.share({ title: item.title || document.title, url: articleUrl })
-                .catch(error => {
-                    if (error.name !== 'AbortError') console.warn('Could not share the article.', error);
-                });
+            const resumeSlideshow = slideshowActive;
+            const priorSlideshowItem = previousSlideshowItem;
+            if (resumeSlideshow) stopAutoplay({ preserveCurrentArticle: true });
+            const pausedSequence = autoplaySequence;
+            try {
+                await navigator.share({ title: item.title || document.title, url: articleUrl });
+            } catch (error) {
+                if (error.name !== 'AbortError') console.warn('Could not share the article.', error);
+            } finally {
+                if (resumeSlideshow && pausedSequence === autoplaySequence && items[index] === item) {
+                    previousSlideshowItem = priorSlideshowItem;
+                    startAutoplay(false);
+                }
+            }
         }
 
         function handleCurrentArticleClick() {
@@ -3777,7 +3786,7 @@
                 openArticleFallback(item);
                 return;
             }
-            shareCurrentArticle();
+            void shareCurrentArticle();
         }
 
         function handleSwipe(startX, startY, endX, endY) {
