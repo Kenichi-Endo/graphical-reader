@@ -2971,7 +2971,8 @@
                     requestAnimationFrame(fitImage);
                 } else if (!highResolutionImage && item.isNature && item.highResolutionUnavailable &&
                     items[index] === item) {
-                    await showArticleImageError(item, imageLoadId, 'No figures', { figurePlaceholder: true });
+                    await showArticleImageError(item, imageLoadId, 'No figures',
+                        { figurePlaceholder: true, bufferFailure: false });
                 } else if (!highResolutionImage && item.highResolutionUnavailable && item.src &&
                     items[index] === item) {
                     activeImageSource = item.src;
