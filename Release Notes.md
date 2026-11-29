@@ -1,3 +1,15 @@
+# 0.1.2
+## Bug fixes
+- Preserve the saved reading position while restoring it at startup.
+- Keep the current article selected when pausing on an image placeholder.
+- Resume the slideshow when the share sheet closes if it was playing before sharing.
+- Continue loading upcoming articles when a Nature article has no figures.
+- Prefer full-size Nature figures and fall back to the preview image if the full-size image fails to load.
+- Show the next-page notice during manual navigation when two consecutive Nature articles have no HTML version yet.
+
+## Convenience improvements
+- Retry failed Nature page checks automatically.
+
 # 0.1.1
 ## Bug fixes
 - Restore Figure 1 previews on the updated Nature pages.
