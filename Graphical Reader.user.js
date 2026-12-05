@@ -1922,7 +1922,7 @@
 
         function updateKeywordHits() {
             const item = items[index];
-            const matches = slideshowActive && !keepArticleInformationOnSlideshow
+            const matches = paperTitle.hidden
                 ? []
                 : enabledMatchingResearchKeywordGroups(item);
             const publicationDate = item.publicationDate;
