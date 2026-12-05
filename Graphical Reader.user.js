@@ -3106,7 +3106,10 @@
                 positionImageError();
                 return;
             }
-            if (!image.naturalWidth || !image.naturalHeight) return;
+            if (!image.naturalWidth || !image.naturalHeight) {
+                positionKeywordHits();
+                return;
+            }
             // The type badge belongs to the row below the graphic. Using its
             // bottom as a header boundary makes the graphic shrink each time
             // playback hides that row and the layout is recalculated.
@@ -3117,7 +3120,11 @@
             const headerBottom = journalNameLabel.getBoundingClientRect().bottom + 8;
             const titleSpace = measurePaperTitleHeight() + 10;
             const reservedTop = headerBottom + titleSpace;
-            const reservedBottom = keywordHits.hidden ? 100 : 188;
+            let reservedBottom = keywordHits.hidden ? 100 : 188;
+            if (!keywordHits.hidden && !nextPageLink.hidden) {
+                reservedBottom = Math.max(reservedBottom,
+                    window.innerHeight - lowerOverlayTop() + keywordHits.offsetHeight + 10);
+            }
             const availableHeight = window.innerHeight - reservedTop - reservedBottom;
             const heightLimit = Math.max(1, availableHeight);
             const imageAreaWidth = Math.max(1, window.innerWidth);
@@ -3138,12 +3145,17 @@
             positionDownloadStatus();
         }
 
+        function lowerOverlayTop() {
+            const overlay = !nextPageNotice.hidden ? nextPageNotice
+                : !nextPageLink.hidden ? nextPageLink : playerControls;
+            return overlay.getBoundingClientRect().top;
+        }
+
         function positionKeywordHits() {
             if (keywordHits.hidden) {
                 keywordHits.style.visibility = 'hidden';
                 return;
             }
-            const controlsTop = playerControls.getBoundingClientRect().top;
             const badgeHeight = keywordHits.offsetHeight || 26;
             let preferredTop;
             if (!imageError.hidden && imageError.dataset.figurePlaceholder === 'true') {
@@ -3156,7 +3168,7 @@
                 keywordHits.style.visibility = 'hidden';
                 return;
             }
-            keywordHits.style.top = `${Math.min(preferredTop, controlsTop - badgeHeight - 4)}px`;
+            keywordHits.style.top = `${Math.min(preferredTop, lowerOverlayTop() - badgeHeight - 4)}px`;
             keywordHits.style.visibility = 'visible';
         }
 
@@ -3208,7 +3220,7 @@
                 const badgeHeight = keywordHits.hidden ? 0 : (keywordHits.offsetHeight || 26) + 8;
                 const groupHeight = titleHeight + errorHeight + badgeHeight;
                 const groupTop = Math.max(headerBottom,
-                    Math.min((window.innerHeight - groupHeight) / 2, controlsTop - groupHeight - 12));
+                    Math.min((window.innerHeight - groupHeight) / 2, lowerOverlayTop() - groupHeight - 12));
                 paperTitle.style.top = `${groupTop}px`;
                 paperTitle.style.bottom = 'auto';
                 imageError.style.top = `${groupTop + titleHeight}px`;
@@ -3384,9 +3396,14 @@
             nextButton.disabled = navigationLoading ||
                 (index === items.length - 1 && !canLoadNewerItems);
             lastButton.disabled = navigationLoading || items[index] === allItems.at(-1);
+            const paginationWasHidden = nextPageLink.hidden;
+            const noticeWasHidden = nextPageNotice.hidden;
             nextPageLink.hidden = navigationLoading || (!atUnpublishedEnd &&
                 (buffering || index !== items.length - 1 || canLoadNewerItems));
             nextPageNotice.hidden = nextPageLink.hidden || !atUnpublishedEnd;
+            if (paginationWasHidden !== nextPageLink.hidden || noticeWasHidden !== nextPageNotice.hidden) {
+                requestAnimationFrame(fitImage);
+            }
             if (!nextPageLink.hidden) bufferingStatus.hidden = true;
             if (!bufferingStatus.hidden) positionDownloadStatus();
             // Keep playback pausable while an automatic advance is loading.
