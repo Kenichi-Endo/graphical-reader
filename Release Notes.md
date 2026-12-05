@@ -1,3 +1,12 @@
+# 0.1.3
+## Bug fixes
+- Keep slideshow controls responsive and preserve the countdown after dismissing the share sheet.
+- Keep next-page labels clear of publication dates.
+- Restore keyword badges alongside article details during slideshow playback.
+
+## Convenience improvements
+- Load full-size images for Cell Press articles.
+
 # 0.1.2
 ## Bug fixes
 - Preserve the saved reading position while restoring it at startup.

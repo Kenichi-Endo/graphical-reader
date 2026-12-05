@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         Graphical Reader
-// @version      0.1.2
+// @version      0.1.3
 // @match        https://pubs.acs.org/search-results*
 // @match        https://www.cell.com/*/newarticles*
 // @match        https://www.nature.com/search*
