@@ -1753,6 +1753,7 @@
         let autoplayTimer = null;
         let autoplaySequence = 0;
         let slideshowActive = false;
+        let articleShare = null;
         let previousSlideshowItem = null;
         let unpublishedEndItem = null;
         // Retain the source while an automatic advance's image is loading so
@@ -3462,6 +3463,7 @@
                     return;
                 }
                 autoplayTimer = setTimeout(async () => {
+                    if (articleShare) await articleShare;
                     if (sequence !== autoplaySequence) return;
                     autoplayTimer = null;
                     const advanced = await next();
@@ -3489,6 +3491,7 @@
                 const sequence = ++autoplaySequence;
                 autoplayTimer = 'waiting-for-image';
                 void waitForCurrentImage().then(async () => {
+                    if (articleShare) await articleShare;
                     if (sequence !== autoplaySequence || !slideshowActive) return;
                     autoplayTimer = 'buffering-next';
                     const advanced = await next();
@@ -3768,25 +3771,24 @@
 
         async function shareCurrentArticle() {
             const item = items[index];
-            if (!item.href) return;
+            if (!item.href || articleShare) return;
             if (!navigator.share) {
                 openArticleFallback(item);
                 return;
             }
             const articleUrl = selectedArticleUrl(item);
-            const resumeSlideshow = slideshowActive;
-            const priorSlideshowItem = previousSlideshowItem;
-            if (resumeSlideshow) stopAutoplay({ preserveCurrentArticle: true });
-            const pausedSequence = autoplaySequence;
-            try {
-                await navigator.share({ title: item.title || document.title, url: articleUrl });
-            } catch (error) {
-                if (error.name !== 'AbortError') console.warn('Could not share the article.', error);
-            } finally {
-                if (resumeSlideshow && pausedSequence === autoplaySequence && items[index] === item) {
-                    previousSlideshowItem = priorSlideshowItem;
-                    startAutoplay(false);
+            // Keep the countdown and Pause control active while the sheet is open.
+            articleShare = (async () => {
+                try {
+                    await navigator.share({ title: item.title || document.title, url: articleUrl });
+                } catch (error) {
+                    if (error.name !== 'AbortError') console.warn('Could not share the article.', error);
                 }
+            })();
+            try {
+                await articleShare;
+            } finally {
+                articleShare = null;
             }
         }
 
