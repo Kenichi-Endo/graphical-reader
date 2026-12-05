@@ -1354,10 +1354,28 @@
         throw new Error('Nature figure could not be decoded.');
     }
 
+    async function loadCellLargeThumbnailRendition(item) {
+        if (!item.src) return null;
+        const thumbnail = new URL(item.src, item.href);
+        const figure = thumbnail.pathname.match(/\/(ga\d+|gr\d+)\.sml$/i)?.[1];
+        const pii = new URL(item.href).pathname.match(/\/(S\d{4}-\d{4}\(\d{2}\)\d{5}-[\dX])\/?$/i)?.[1];
+        if (thumbnail.hostname !== 'www.cell.com' || !figure || !pii) return null;
+
+        const source = `https://ars.els-cdn.com/content/image/1-s2.0-${pii.replace(/[^\dA-Z]/gi, '')}-${figure}_lrg.jpg`;
+        const image = new Image();
+        image.src = source;
+        try {
+            await image.decode();
+            return source;
+        } catch {
+            return null;
+        }
+    }
+
     function resolveHighResolutionImage(item) {
         // RSC images are retrieved from each article landing page.
         const isCellArticle = item.isCell &&
-            /^https:\/\/www\.cell\.com\/[^/]+\/fulltext\//i.test(item.href || '');
+            /^https:\/\/www\.cell\.com\/[^/]+\/(?:fulltext|abstract)\//i.test(item.href || '');
         const isNatureArticle = item.isNature &&
             /^https:\/\/www\.nature\.com\/articles\/[^/?#]+/i.test(item.href || '');
         const isScienceArticle = item.isScience &&
@@ -1456,6 +1474,20 @@
                         'meta[property="og:image"], meta[name="twitter:image"]'
                     )?.getAttribute('content');
                 }
+                if (isCellArticle && !/_lrg\.(?:jpe?g|png|gif)(?:[?#]|$)/i.test(source || '')) {
+                    // The full-text response can omit artwork that is public on the abstract page.
+                    const abstractHref = item.href.replace(/^(https:\/\/www\.cell\.com\/[^/]+)\/fulltext\//i, '$1/abstract/');
+                    if (abstractHref !== item.href) {
+                        try {
+                            const abstractPage = await loadArticleDocument({ href: abstractHref });
+                            const abstractImage = abstractPage.querySelector('img[id^="ga"], img[alt*="graphical abstract" i]');
+                            source = abstractImage?.getAttribute('data-viewer-src') ||
+                                abstractImage?.closest('a[href]')?.getAttribute('href') || source;
+                        } catch (error) {
+                            console.warn('Could not retrieve the Cell Press abstract page.', error);
+                        }
+                    }
+                }
                 if (!source && visualAbstractLink && !isNatureArticle) {
                     const visualUrl = new URL(visualAbstractLink.getAttribute('href'), item.href).href;
                     try {
@@ -1473,7 +1505,10 @@
                         console.warn('Could not retrieve the ACS visual abstract.', error);
                     }
                 }
-                if (!source || (isCellArticle && !/_lrg\.(?:jpe?g|png|gif)(?:[?#]|$)/i.test(source))) {
+                if (isCellArticle && !/_lrg\.(?:jpe?g|png|gif)(?:[?#]|$)/i.test(source || '')) {
+                    source = await loadCellLargeThumbnailRendition(item);
+                }
+                if (!source) {
                     if (isCellArticle || isNatureArticle || isRscArticle || isScienceArticle || isWileyArticle) item.highResolutionUnavailable = true;
                     return null;
                 }
