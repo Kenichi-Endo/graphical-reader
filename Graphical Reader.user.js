@@ -3763,7 +3763,7 @@
         function setPaperTitleVisible(visible) {
             const articleType = items[index]?.articleType?.trim() || '';
             const showDuringSlideshow = shouldShowArticleDetailsDuringSlideshow(articleType);
-            paperTitle.hidden = !visible && !showDuringSlideshow &&
+            paperTitle.hidden = !articleShare && !visible && !showDuringSlideshow &&
                 items[index]?.hasVersionOfRecordDate !== false;
             updateKeywordHits();
             requestAnimationFrame(fitImage);
@@ -3841,10 +3841,12 @@
                     if (error.name !== 'AbortError') console.warn('Could not share the article.', error);
                 }
             })();
+            setPaperTitleVisible(true);
             try {
                 await articleShare;
             } finally {
                 articleShare = null;
+                setPaperTitleVisible(!slideshowActive || keepArticleInformationOnSlideshow);
             }
         }
 
