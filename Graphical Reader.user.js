@@ -2970,6 +2970,7 @@
                 paperTitle.style.bottom = 'auto';
             } else showTitleFallback();
             showImageError(message, { bufferFailure });
+            if (figurePlaceholder) setPaperTitleVisible(true);
         }
 
         function saveReadingPosition(item) {
@@ -3798,7 +3799,8 @@
         function setPaperTitleVisible(visible) {
             const articleType = items[index]?.articleType?.trim() || '';
             const showDuringSlideshow = shouldShowArticleDetailsDuringSlideshow(articleType);
-            paperTitle.hidden = !articleShare && !visible && !showDuringSlideshow &&
+            const showingFigurePlaceholder = !imageError.hidden && imageError.dataset.figurePlaceholder === 'true';
+            paperTitle.hidden = !articleShare && !visible && !showDuringSlideshow && !showingFigurePlaceholder &&
                 items[index]?.hasVersionOfRecordDate !== false;
             updateKeywordHits();
             requestAnimationFrame(fitImage);
