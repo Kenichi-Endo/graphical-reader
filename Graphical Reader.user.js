@@ -1402,9 +1402,9 @@
         throw new Error('Nature figure could not be decoded.');
     }
 
-    async function loadCellLargeThumbnailRendition(item) {
-        if (!item.src) return null;
-        const thumbnail = new URL(item.src, item.href);
+    async function loadCellLargeThumbnailRendition(item, thumbnailSource = item.src) {
+        if (!thumbnailSource) return null;
+        const thumbnail = new URL(thumbnailSource, item.href);
         const figure = thumbnail.pathname.match(/\/(ga\d+|gr\d+)\.sml$/i)?.[1];
         const pii = new URL(item.href).pathname.match(/\/(S\d{4}-\d{4}\(\d{2}\)\d{5}-[\dX])\/?$/i)?.[1];
         if (thumbnail.hostname !== 'www.cell.com' || !figure || !pii) return null;
@@ -1528,12 +1528,17 @@
                         'meta[property="og:image"], meta[name="twitter:image"]'
                     )?.getAttribute('content');
                 }
+                let cellFigureThumbnail = isCellArticle
+                    ? article.querySelector('a.figure__open__ctrl[href="#fig1"] img')?.getAttribute('src')
+                    : null;
                 if (isCellArticle && !/_lrg\.(?:jpe?g|png|gif)(?:[?#]|$)/i.test(source || '')) {
                     // The full-text response can omit artwork that is public on the abstract page.
                     const abstractHref = item.href.replace(/^(https:\/\/www\.cell\.com\/[^/]+)\/fulltext\//i, '$1/abstract/');
                     if (abstractHref !== item.href) {
                         try {
                             const abstractPage = await loadArticleDocument({ href: abstractHref });
+                            cellFigureThumbnail ||= abstractPage
+                                .querySelector('a.figure__open__ctrl[href="#fig1"] img')?.getAttribute('src');
                             const abstractImage = findCellGraphicalAbstract(abstractPage);
                             source = abstractImage?.getAttribute('data-viewer-src') ||
                                 abstractImage?.closest('a[href]')?.getAttribute('href') || source;
@@ -1561,6 +1566,9 @@
                 }
                 if (isCellArticle && !/_lrg\.(?:jpe?g|png|gif)(?:[?#]|$)/i.test(source || '')) {
                     source = await loadCellLargeThumbnailRendition(item);
+                    if (!source && cellFigureThumbnail) {
+                        source = await loadCellLargeThumbnailRendition(item, cellFigureThumbnail);
+                    }
                 }
                 if (!source) {
                     item.highResolutionUnavailable = true;
