@@ -2723,6 +2723,11 @@
             // backward filter pass briefly makes the playhead point at the
             // following article until navigation completes.
             const currentItem = items[index];
+            const progress = navigationFilterProgress;
+            if (navigationButton === nextButton && progress?.navigationId === navigationSequence &&
+                itemIndex === index + 1) {
+                progress.playheadItem = item;
+            }
             items.splice(itemIndex, 1);
             const currentIndex = items.indexOf(currentItem);
             index = currentIndex >= 0
@@ -3134,6 +3139,9 @@
             updatePaperTitle();
             setPaperTitleVisible(!slideshowActive || keepArticleInformationOnSlideshow);
             updatePlayerControls();
+            if (navigationFilterProgress?.navigationId === navigationSequence) {
+                navigationFilterProgress.playheadItem = null;
+            }
             updateTimeline();
             if (startBuffering) {
                 preloadImage(items[index - 1]);
@@ -3296,18 +3304,21 @@
             if (navigationFilterProgress?.navigationId !== navigationSequence) return;
             navigationFilterProgress.item = item;
             if (navigationFilterProgress.visible) downloadStatus.textContent = 'Filtering…';
-            updateTimeline();
         }
 
         async function withLoadingStatus(task, navigationId) {
-            const progress = { navigationId, item: null, visible: false };
+            const progress = {
+                navigationId,
+                item: null,
+                playheadItem: navigationButton === nextButton ? items[index] : null,
+                visible: false
+            };
             navigationFilterProgress = progress;
             let loadingShown = false;
             const loadingTimer = setTimeout(() => {
                 if (navigationId !== navigationSequence) return;
                 loadingShown = true;
                 progress.visible = true;
-                updateTimeline();
                 downloadStatus.textContent = progress.item ? 'Filtering…' : 'Loading…';
                 downloadStatus.hidden = false;
                 positionDownloadStatus();
@@ -3415,14 +3426,13 @@
             const current = currentArticleNumber();
             const denominator = Math.max(1, total - 1);
             const currentPercent = ((current - 1) / denominator) * 100;
-            const filteringItem = navigationFilterProgress?.visible &&
-                navigationFilterProgress.navigationId === navigationSequence
-                ? navigationFilterProgress.item : null;
-            const filteringIndex = filteringItem ? allItems.indexOf(filteringItem) : -1;
+            const playheadItem = navigationFilterProgress?.navigationId === navigationSequence
+                ? navigationFilterProgress.playheadItem : null;
+            const playheadIndex = playheadItem ? allItems.indexOf(playheadItem) : current - 1;
             const lastProcessedIndex = allItems.findLastIndex(item => item.filterProcessed);
             const bufferedPercent = Math.max(0, lastProcessedIndex / denominator) * 100;
-            const playheadPercent = filteringIndex >= 0
-                ? Math.min((filteringIndex / denominator) * 100, bufferedPercent)
+            const playheadPercent = playheadIndex >= 0
+                ? (playheadIndex / denominator) * 100
                 : currentPercent;
             progressFill.style.width = `${playheadPercent}%`;
             // Keep the buffered portion visible *ahead* of the playhead. It
