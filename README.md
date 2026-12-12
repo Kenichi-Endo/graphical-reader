@@ -11,8 +11,9 @@ Tired of scrolling through journal pages or text-heavy RSS feeds to find new pap
 - [Supported environments](#supported-environments)
 - [Setup](#setup)
 - [Use](#use)
-- [Notes](#notes)
 - [Customization](#customization)
+- [Troubleshooting](#troubleshooting)
+- [Notes](#notes)
 
 ## Features
 - Browse graphical abstracts with Figure 1 or the lead image as a fallback.
@@ -84,7 +85,7 @@ Use your existing synced copy of `Graphical Reader.user.js` or [download the scr
 ## Use
 ### Reading workflow
 1. Open the [ACS Publications search page](https://pubs.acs.org/search-results?q=&hd=advancedAny&restypeid=3&fl_JournalHistID=128+OR+16+OR+40+OR+426+OR+124+OR+264+OR+136+OR+454&searchType=advanced&sort=Date+-+Newest+First) or the first page in your custom sequence (see below).
-2. If Graphical Reader does not show up on iOS Safari, check the Userscripts menu. If it shows a spinning indicator, force-quit Safari and reopen it.
+2. <a id="ios-safari-recovery"></a>If Graphical Reader does not show up on iOS Safari, check the Userscripts menu. If it shows a spinning indicator, force-quit Safari and reopen it.
 3. Tap the play button to start the slideshow.
    *Article filtering can take longer on some publishers’ sites, including RSC and ACS, which can slow the slideshow. If you prefer faster transitions, you can wait for the articles to finish buffering before starting the slideshow.*
 4. Tap the center of the reader to open or share an article. Save the link to your browser’s Reading List or bookmarks.
@@ -103,6 +104,10 @@ Open the gear menu in the upper-right corner.
 - Select **Keywords** to filter articles.
 - Exclude or include certain article types.
 To customize the journal sequence or keyword filters, follow the comments near the top of [Graphical Reader.user.js](./Graphical%20Reader.user.js) in your local copy or in the Tampermonkey editor.
+
+## Troubleshooting
+- If ACS Publications shows **429 Too Many Requests**, wait a while, then reload the page.
+- If Graphical Reader does not show up on iOS Safari, see [step 2 of the reading workflow](#ios-safari-recovery).
 
 ## Notes
 - Nature search results include accepted manuscript PDFs. Graphical Reader displays an image once the HTML version is available. For *Nature Communications*, the HTML version can appear on the same day as the accepted manuscript or up to three months later.
