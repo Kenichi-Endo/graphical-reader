@@ -448,6 +448,10 @@
         });
     }
 
+    function hasNoArticleImage(item) {
+        return item.highResolutionUnavailable && !item.src && !item.imageLoadError;
+    }
+
     function shouldOmitArticle(item) {
         const type = item?.articleType?.trim() || '';
         const title = item?.title?.trim() || '';
@@ -1404,7 +1408,6 @@
                 if (isRscArticle) {
                     if (!article) {
                         item.highResolutionUnavailable = true;
-                        item.imageLoadError = 'No visual abstract was found on the RSC article landing page.';
                         return null;
                     }
                     // Save the landing-page image on the card as well.  This
@@ -1509,7 +1512,7 @@
                     source = await loadCellLargeThumbnailRendition(item);
                 }
                 if (!source) {
-                    if (isCellArticle || isNatureArticle || isRscArticle || isScienceArticle || isWileyArticle) item.highResolutionUnavailable = true;
+                    item.highResolutionUnavailable = true;
                     return null;
                 }
 
@@ -2584,7 +2587,8 @@
                 if (!source && item.isRsc && item.src) source = item.src;
                 if (!source) {
                     const highResolutionImage = await resolveHighResolutionImage(item);
-                    if (item.isNature && item.highResolutionUnavailable) return;
+                    if (!highResolutionImage && (hasNoArticleImage(item) ||
+                        (item.isNature && item.highResolutionUnavailable))) return;
                     source = highResolutionImage || item.src;
                     if (!highResolutionImage && !item.isNature) item.highResolutionUnavailable = true;
                 }
@@ -2860,7 +2864,7 @@
                 if (item.isNature && item.highResolutionUnavailable) return;
                 const source = highResolutionImage || item.src;
                 if (!source) {
-                    item.displayImageFailed = true;
+                    if (!hasNoArticleImage(item)) item.displayImageFailed = true;
                     return;
                 }
                 const loadSource = url => new Promise(resolve => {
@@ -3000,7 +3004,11 @@
                         { figurePlaceholder: true, bufferFailure: false });
                     return;
                 }
-                if (item.displayImageFailed && items[index] === item) {
+                if (!highResolutionImage && items[index] === item &&
+                    (hasNoArticleImage(item) || (item.isNature && item.highResolutionUnavailable))) {
+                    await showArticleImageError(item, imageLoadId, 'No figures',
+                        { figurePlaceholder: true, bufferFailure: false });
+                } else if (item.displayImageFailed && items[index] === item) {
                     await showArticleImageError(item, imageLoadId,
                         item.imageLoadError || 'This article image could not be loaded.');
                 } else if (highResolutionImage && items[index] === item) {
@@ -3011,10 +3019,6 @@
                     // later load event leaves it hidden during playback.
                     image.style.visibility = 'visible';
                     requestAnimationFrame(fitImage);
-                } else if (!highResolutionImage && item.isNature && item.highResolutionUnavailable &&
-                    items[index] === item) {
-                    await showArticleImageError(item, imageLoadId, 'No figures',
-                        { figurePlaceholder: true, bufferFailure: false });
                 } else if (!highResolutionImage && item.highResolutionUnavailable && item.src &&
                     items[index] === item) {
                     activeImageSource = item.src;
