@@ -317,8 +317,37 @@
         }
     }
 
+    let acsRateLimitError;
+
+    function showAcsRateLimit() {
+        if (acsRateLimitError) return;
+        const message = 'ACS Publications returned 429 Too Many Requests. Wait a while, then reload the page.';
+        acsRateLimitError = new Error(message);
+
+        const notice = document.createElement('div');
+        notice.setAttribute('role', 'alert');
+        notice.style.cssText =
+            'position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);' +
+            'z-index:2147483647;width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;' +
+            'padding:10px 14px;border:1px solid #fff;border-radius:8px;background:#222;color:#fff;' +
+            'font:14px system-ui,sans-serif;text-align:center;pointer-events:none;';
+        notice.textContent = message;
+        document.documentElement.appendChild(notice);
+    }
+
+    async function fetchPublisherResource(url, options) {
+        const isAcs = new URL(url, location.href).hostname === 'pubs.acs.org';
+        if (isAcs && acsRateLimitError) throw acsRateLimitError;
+        const response = await fetch(url, options);
+        if (isAcs && response.status === 429) {
+            showAcsRateLimit();
+            throw acsRateLimitError;
+        }
+        return response;
+    }
+
     async function fetchDocument(url, source) {
-        const response = await fetch(url, { credentials: 'include' });
+        const response = await fetchPublisherResource(url, { credentials: 'include' });
         if (!response.ok) throw new Error(`${source} page request failed: ${response.status}`);
         return new DOMParser().parseFromString(await response.text(), 'text/html');
     }
@@ -584,7 +613,7 @@
         if (!item.articleDocumentPromise) {
             const controller = new AbortController();
             const timeout = setTimeout(() => controller.abort(), 30000);
-            const request = fetch(item.href, { credentials: 'include', signal: controller.signal })
+            const request = fetchPublisherResource(item.href, { credentials: 'include', signal: controller.signal })
                 .then(response => {
                     if (!response.ok) throw new Error(`Article request failed: ${response.status}`);
                     return response.text();
@@ -1509,7 +1538,7 @@
                 if (!source && visualAbstractLink && !isNatureArticle) {
                     const visualUrl = new URL(visualAbstractLink.getAttribute('href'), item.href).href;
                     try {
-                        const response = await fetch(visualUrl, { credentials: 'include' });
+                        const response = await fetchPublisherResource(visualUrl, { credentials: 'include' });
                         if (response.ok) {
                             const visual = new DOMParser().parseFromString(await response.text(), 'text/html');
                             const visualImage = visual.querySelector('img');
@@ -4326,6 +4355,16 @@
     // later `startPage` for Early View). Only launch from the first listing;
     // the reader loads later pages itself when the user reaches them.
     if (isLaterWileyTocPage()) return;
+
+    if (isAcsSearchPage()) {
+        const rateLimitHeading = /^(?:429[\s:–-]*)?too many requests$/i;
+        const headings = [document.title, ...Array.from(document.querySelectorAll('h1, h2'), node => node.textContent)];
+        if (headings.some(heading => rateLimitHeading.test(heading.trim())) ||
+            /^\s*429\s+too many requests\b/i.test(document.body?.textContent || '')) {
+            showAcsRateLimit();
+            return;
+        }
+    }
 
     tryInitialize();
 

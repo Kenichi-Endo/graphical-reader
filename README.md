@@ -106,7 +106,6 @@ Open the gear menu in the upper-right corner.
 To customize the journal sequence or keyword filters, follow the comments near the top of [Graphical Reader.user.js](./Graphical%20Reader.user.js) in your local copy or in the Tampermonkey editor.
 
 ## Troubleshooting
-- If ACS Publications shows **429 Too Many Requests**, wait a while, then reload the page.
 - If Graphical Reader does not show up on iOS Safari, see [step 2 of the reading workflow](#ios-safari-recovery).
 
 ## Notes
