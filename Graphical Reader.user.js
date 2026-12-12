@@ -168,17 +168,32 @@
 
     function storeReadingPosition(position) {
         const { lastArticleHrefKey } = sessionStorageKeys();
+        const key = `${lastArticleHrefKey}:position`;
+        // Checkpoint the whole position before the asynchronous userscript write.
+        try {
+            localStorage.setItem(key, JSON.stringify(position));
+        } catch (error) {
+            console.warn('Could not save the browser article position.', error);
+        }
         readingPositionWrite = readingPositionWrite
-            .then(() => GM.setValue(`${lastArticleHrefKey}:position`, position))
+            .then(() => GM.setValue(key, position))
             .catch(error => console.warn('Could not save the persistent article position.', error));
         return readingPositionWrite;
     }
 
     async function readSavedReadingPosition() {
         const { lastDoiKey, lastArticleHrefKey, lastPublicationDateKey } = sessionStorageKeys();
+        const key = `${lastArticleHrefKey}:position`;
+        // A force quit can leave the queued userscript write behind this checkpoint.
+        try {
+            const checkpoint = JSON.parse(localStorage.getItem(key));
+            if (checkpoint && typeof checkpoint === 'object' && !Array.isArray(checkpoint)) return checkpoint;
+        } catch (error) {
+            console.warn('Could not read the browser article position.', error);
+        }
         await readingPositionWrite;
         try {
-            const saved = await GM.getValue(`${lastArticleHrefKey}:position`, null);
+            const saved = await GM.getValue(key, null);
             if (saved && typeof saved === 'object') return saved;
         } catch (error) {
             console.warn('Could not read the persistent article position.', error);
@@ -194,7 +209,7 @@
 
     async function clearSavedReadingPosition() {
         const { lastDoiKey, lastArticleHrefKey, lastPublicationDateKey } = sessionStorageKeys();
-        // Keep an empty record so stale website storage cannot restore a cleared position.
+        // Keep empty records so legacy storage cannot restore a cleared position.
         const cleared = storeReadingPosition({});
         try {
             localStorage.removeItem(lastDoiKey);
@@ -1769,7 +1784,6 @@
         // position. Filtering happens as articles are reached, while the
         // timeline keeps every original result.
         const allItems = timelineItems.slice();
-        const { lastDoiKey, lastArticleHrefKey, lastPublicationDateKey } = sessionStorageKeys();
         let index = 0;
         let imageLoadSequence = 0;
         let currentImageWork = Promise.resolve();
@@ -2922,17 +2936,6 @@
                 publicationDate: item.publicationDate?.toISOString() || ''
             };
             storeReadingPosition(position);
-            try {
-                if (position.doi) localStorage.setItem(lastDoiKey, position.doi);
-                else localStorage.removeItem(lastDoiKey);
-                if (position.href) localStorage.setItem(lastArticleHrefKey, position.href);
-                else localStorage.removeItem(lastArticleHrefKey);
-                if (position.publicationDate) {
-                    localStorage.setItem(lastPublicationDateKey, position.publicationDate);
-                } else localStorage.removeItem(lastPublicationDateKey);
-            } catch (error) {
-                console.warn('Could not save the article position.', error);
-            }
         }
 
         async function show(nextIndex, { startBuffering = true, ignoreFilter = false } = {}) {
