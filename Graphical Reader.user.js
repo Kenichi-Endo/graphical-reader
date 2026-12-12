@@ -1806,7 +1806,6 @@
         let autoplaySequence = 0;
         let slideshowActive = false;
         let articleShare = null;
-        let previousSlideshowItem = null;
         let unpublishedEndItem = null;
         // Retain the source while an automatic advance's image is loading so
         // Pause can return to it and cancel that load.
@@ -2540,7 +2539,6 @@
             bufferingGeneration += 1;
             bufferingArticles = null;
             bufferingFailed = false;
-            previousSlideshowItem = null;
             unpublishedEndItem = null;
             advancingNext = false;
             navigationButton = null;
@@ -2633,6 +2631,14 @@
             if (keywordFilteringDisabled) await loadItemMetadata(item);
             else await loadItemAbstract(item);
             return item.hasVersionOfRecordDate === false;
+        }
+
+        function detectUnpublishedEnd(previousItem, item) {
+            if (!previousItem?.isNature || !item?.isNature ||
+                previousItem.hasVersionOfRecordDate !== false ||
+                item.hasVersionOfRecordDate !== false) return false;
+            unpublishedEndItem = item;
+            return true;
         }
 
         async function appendNewerItems(generation = bufferingGeneration) {
@@ -2762,6 +2768,8 @@
                     if (generation !== bufferingGeneration || bufferingFailed) break;
                     notifyBufferingProgress();
                     if (included && items[candidateIndex] === candidate) {
+                        if (candidateIndex > index &&
+                            detectUnpublishedEnd(items[candidateIndex - 1], candidate)) break;
                         candidateIndex += 1;
                     } else if (items[candidateIndex] === candidate) {
                         break;
@@ -3319,6 +3327,7 @@
             const autoplayRequest = allowNewBuffer && slideshowActive;
             const requestSequence = autoplaySequence;
             const navigationId = ++navigationSequence;
+            let stopAtUnpublishedEnd = false;
             advancingNext = true;
             navigationButton = nextButton;
             updatePlayerControls();
@@ -3335,16 +3344,14 @@
                 if (navigationId !== navigationSequence || items[index] !== sourceItem || viewerDismissed ||
                     (autoplayRequest && (!slideshowActive || requestSequence !== autoplaySequence))) return false;
                 if (nextItem && items[index + 1] === nextItem) {
+                    const reachedUnpublishedEnd = detectUnpublishedEnd(sourceItem, nextItem);
                     if (autoplayRequest) {
                         autoplayLoadingSourceItem = sourceItem;
                         autoplayLoadingItem = nextItem;
                     }
-                    await show(index + 1, { startBuffering: allowNewBuffer });
-                    if (!slideshowActive && navigationId === navigationSequence && !viewerDismissed &&
-                        items[index] === nextItem && sourceItem.isNature && nextItem.isNature &&
-                        sourceItem.hasVersionOfRecordDate === false && nextItem.hasVersionOfRecordDate === false) {
-                        unpublishedEndItem = nextItem;
-                    }
+                    await show(index + 1, { startBuffering: allowNewBuffer && !reachedUnpublishedEnd });
+                    stopAtUnpublishedEnd = autoplayRequest && reachedUnpublishedEnd &&
+                        requestSequence === autoplaySequence && !viewerDismissed && items[index] === nextItem;
                     return true;
                 }
                 return false;
@@ -3353,6 +3360,7 @@
                 if (navigationId !== navigationSequence) return;
                 advancingNext = false;
                 navigationButton = null;
+                if (stopAtUnpublishedEnd) stopAutoplay({ preserveCurrentArticle: true });
                 updatePlayerControls();
             }
         }
@@ -3459,7 +3467,6 @@
             if (typeof autoplayTimer === 'number') clearTimeout(autoplayTimer);
             autoplayTimer = null;
             slideshowActive = false;
-            previousSlideshowItem = null;
             // A manual pause while an automatic transition is loading returns
             // to the article that was on screen. At the natural end of a
             // slideshow, however, the final article is that loading item.
@@ -3502,21 +3509,10 @@
         function scheduleAutoplayAdvance() {
             const sequence = ++autoplaySequence;
             autoplayTimer = 'waiting-for-image';
-            waitForCurrentImage().then(async () => {
+            waitForCurrentImage().then(() => {
                 if (sequence !== autoplaySequence || !autoplayTimer) return;
                 const currentItem = items[index];
                 const unpublished = currentItem.hasVersionOfRecordDate === false;
-                if (currentItem.isNature && await matchesKeywordFilter(currentItem)) {
-                    if (sequence !== autoplaySequence || items[index] !== currentItem) return;
-                    if (unpublished && previousSlideshowItem !== currentItem &&
-                        previousSlideshowItem?.hasVersionOfRecordDate === false) {
-                        unpublishedEndItem = currentItem;
-                        stopAutoplay({ preserveCurrentArticle: true });
-                        return;
-                    }
-                    previousSlideshowItem = currentItem;
-                }
-                if (sequence !== autoplaySequence || items[index] !== currentItem) return;
                 if (index >= items.length - 1 && !canLoadNewerItems) {
                     stopAutoplay({ preserveCurrentArticle: true });
                     return;
