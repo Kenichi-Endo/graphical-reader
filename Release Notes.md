@@ -1,3 +1,16 @@
+# 0.1.4
+## Bug fixes
+- Preserve the reading position when the browser is force-quit during slideshow playback.
+- Advance the playhead when articles appear or are skipped by filters.
+- Keep the article title visible while the share sheet is open.
+- Prefer Cell Press graphical abstracts over author portraits.
+- Find full-size Cell Press figures through the Figure Viewer.
+- Show article details and a “No figures” message when an article has no images.
+- Detect consecutive Nature articles without an HTML version while buffering.
+
+## Convenience improvements
+- Handle ACS rate limits during article loading.
+
 # 0.1.3
 ## Bug fixes
 - Keep slideshow controls responsive and preserve the countdown after dismissing the share sheet.
