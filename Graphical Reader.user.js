@@ -1420,6 +1420,13 @@
         }
     }
 
+    function findCellGraphicalAbstract(article) {
+        // Cell Press can also label author portraits as graphical abstracts.
+        return article.querySelector('.graphical-abstract img') ||
+            article.querySelector('img[id^="ga"]') ||
+            article.querySelector('img[alt*="graphical abstract" i]');
+    }
+
     function resolveHighResolutionImage(item) {
         // RSC images are retrieved from each article landing page.
         const isCellArticle = item.isCell &&
@@ -1464,7 +1471,7 @@
                 }
                 applyArticleMetadata(item, article);
                 const graphicalAbstract = isCellArticle
-                    ? article.querySelector('img[id^="ga"], img[alt*="graphical abstract" i]') ||
+                    ? findCellGraphicalAbstract(article) ||
                         article.querySelector('img[id^="gr"]')
                     : isWileyArticle
                         // Entries without TOC artwork use the first article figure.
@@ -1527,7 +1534,7 @@
                     if (abstractHref !== item.href) {
                         try {
                             const abstractPage = await loadArticleDocument({ href: abstractHref });
-                            const abstractImage = abstractPage.querySelector('img[id^="ga"], img[alt*="graphical abstract" i]');
+                            const abstractImage = findCellGraphicalAbstract(abstractPage);
                             source = abstractImage?.getAttribute('data-viewer-src') ||
                                 abstractImage?.closest('a[href]')?.getAttribute('href') || source;
                         } catch (error) {
