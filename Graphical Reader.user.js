@@ -1408,8 +1408,13 @@
         if (!thumbnailSource) return null;
         const thumbnail = new URL(thumbnailSource, item.href);
         const figure = thumbnail.pathname.match(/\/(ga\d+|gr\d+)\.sml$/i)?.[1];
+        if (thumbnail.hostname !== 'www.cell.com' || !figure) return null;
+        return loadCellLargeFigure(item, figure);
+    }
+
+    async function loadCellLargeFigure(item, figure) {
         const pii = new URL(item.href).pathname.match(/\/(S\d{4}-\d{4}\(\d{2}\)\d{5}-[\dX])\/?$/i)?.[1];
-        if (thumbnail.hostname !== 'www.cell.com' || !figure || !pii) return null;
+        if (!pii) return null;
 
         const source = `https://ars.els-cdn.com/content/image/1-s2.0-${pii.replace(/[^\dA-Z]/gi, '')}-${figure}_lrg.jpg`;
         const image = new Image();
@@ -1570,6 +1575,11 @@
                     source = await loadCellLargeThumbnailRendition(item);
                     if (!source && cellFigureThumbnail) {
                         source = await loadCellLargeThumbnailRendition(item, cellFigureThumbnail);
+                    }
+                    // Cell Press can show a Figure Viewer in the browser while
+                    // omitting its thumbnails from the fetched article HTML.
+                    if (!source && !item.src && !cellFigureThumbnail) {
+                        source = await loadCellLargeFigure(item, 'gr1');
                     }
                 }
                 if (!source) {
