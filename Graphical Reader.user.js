@@ -507,6 +507,7 @@
         if (articleTypeFilters.excludeAcsEditorial && item?.isAcs && /^editorial$/i.test(type)) return true;
         return (articleTypeFilters.excludeObituary && /\bobituar(?:y|ies)\b/i.test(type)) ||
             (articleTypeFilters.excludeCorrection && /\bcorrections?\b/i.test(type)) ||
+            (articleTypeFilters.excludeIntroducing && /^introducing(?:…|\.{3})$/i.test(type)) ||
             (articleTypeFilters.excludePreview && /^preview$/i.test(type)) ||
             (articleTypeFilters.excludeNews && /^news$/i.test(type)) ||
             (articleTypeFilters.excludeNewsAndViews && /^news\s*&\s*views$/i.test(type)) ||
@@ -547,6 +548,7 @@
         excludeAcsEditorial: true,
         excludeObituary: true,
         excludeCorrection: true,
+        excludeIntroducing: true,
         excludePreview: true,
         excludeNews: true,
         excludeNewsAndViews: true,
@@ -2351,6 +2353,7 @@
             ['includeFeature', 'Feature'],
             ['includeCareers', 'Careers'],
             ['includeCareerColumns', 'Career Columns'],
+            ['excludeIntroducing', 'Introducing…'],
             ['includeTechnologyFeatures', 'Technology Features']
         ];
         function addArticleTypeOptions(container, options) {
