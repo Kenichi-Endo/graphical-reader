@@ -1,3 +1,11 @@
+# 0.1.5
+## Bug fixes
+- Find Figure 1 in Cell Press articles even when the thumbnail is missing.
+- Use the social preview image when a Science article’s lead image fails to load.
+
+## Convenience improvements
+- Exclude “Introducing…” articles by default.
+
 # 0.1.4
 ## Bug fixes
 - Preserve the reading position when the browser is force-quit during slideshow playback.
