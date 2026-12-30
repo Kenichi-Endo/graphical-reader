@@ -2363,6 +2363,7 @@
             ['excludeAcsEditorial', 'ACS Editorial'],
             ['excludeObituary', 'Obituary'],
             ['excludeCorrection', 'Correction'],
+            ['excludeIntroducing', 'Introducing…'],
             ['excludePreview', 'Preview'],
             ['excludeNews', 'News'],
             ['excludeNewsAndViews', 'News & Views'],
@@ -2373,7 +2374,6 @@
             ['includeFeature', 'Feature'],
             ['includeCareers', 'Careers'],
             ['includeCareerColumns', 'Career Columns'],
-            ['excludeIntroducing', 'Introducing…'],
             ['includeTechnologyFeatures', 'Technology Features']
         ];
         function addArticleTypeOptions(container, options) {
