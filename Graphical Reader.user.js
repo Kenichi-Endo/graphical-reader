@@ -1528,12 +1528,22 @@
                         graphicalAbstract?.getAttribute('data-original') ||
                         sourceFromSrcset(graphicalAbstract?.getAttribute('srcset')) ||
                         graphicalAbstract?.getAttribute('src');
-                // Science's responsive markup can omit the lead <img>; its
-                // Open Graph image is the corresponding fallback artwork.
-                if (!source && isScienceArticle) {
-                    source = article.querySelector(
+                // Science news can list an inaccessible lead image while the
+                // same photograph is available at a separate social preview URL.
+                if (isScienceArticle && (!source || isScienceFeature || isScienceCareers)) {
+                    const preview = article.querySelector(
                         'meta[property="og:image"], meta[name="twitter:image"]'
                     )?.getAttribute('content');
+                    if (!source) source = preview;
+                    else if (preview && new URL(source, item.href).href !== new URL(preview, item.href).href) {
+                        const lead = new Image();
+                        lead.src = new URL(source, item.href).href;
+                        try {
+                            await lead.decode();
+                        } catch {
+                            source = preview;
+                        }
+                    }
                 }
                 let cellFigureThumbnail = isCellArticle
                     ? article.querySelector('a.figure__open__ctrl[href="#fig1"] img')?.getAttribute('src')
